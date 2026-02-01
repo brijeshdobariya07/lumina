@@ -1,0 +1,8 @@
+Read all documents...
+@plan/ARCHITECTURE.md
+@plan/BOOTSTRAP.md
+@plan/MASTER_PLAN.md
+@plan/VISION.md
+
+follow process properly
+Begin @plan/phase2/module-2.1-config-types.md
