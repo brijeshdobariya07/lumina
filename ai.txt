@@ -5,4 +5,4 @@ Read all documents...
 @plan/VISION.md
 
 follow process properly
-Begin @plan/phase2/module-2.1-config-types.md
+Begin @plan/phase2/module-2.2-zustand-store.md

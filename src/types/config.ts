@@ -320,6 +320,11 @@ export interface ConfigStoreActions {
    * Check if redo is available.
    */
   canRedo: () => boolean
+
+  /**
+   * Clear all history (past and future).
+   */
+  clearHistory: () => void
 }
 
 /**
