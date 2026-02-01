@@ -12,11 +12,7 @@
 import { create } from 'zustand'
 import { subscribeWithSelector, devtools } from 'zustand/middleware'
 
-import {
-  DEFAULT_CONFIG,
-  DEFAULT_UI_STATE,
-  MAX_HISTORY_LENGTH,
-} from '@/types/config'
+import { DEFAULT_CONFIG, DEFAULT_UI_STATE } from '@/types/config'
 import type {
   ProductConfig,
   PartialProductConfig,
@@ -26,6 +22,18 @@ import type {
   PanelType,
   ConfigStore,
 } from '@/types/config'
+import {
+  cloneConfig,
+  pushToHistory,
+  undoHistory,
+  redoHistory,
+  clearHistory as clearHistoryUtil,
+  canUndo as canUndoUtil,
+  canRedo as canRedoUtil,
+  getHistorySize as getHistorySizeUtil,
+  isValidHistory,
+  recoverHistory,
+} from './history-utils'
 
 // ============================================================================
 // Initial State
@@ -33,11 +41,12 @@ import type {
 
 /**
  * Creates the initial history state with default configuration.
+ * Uses deep clone to ensure isolation.
  */
 function createInitialHistory(): HistoryState {
   return {
     past: [],
-    present: { ...DEFAULT_CONFIG },
+    present: cloneConfig(DEFAULT_CONFIG),
     future: [],
   }
 }
@@ -55,46 +64,13 @@ function createInitialUIState(): UIState {
 
 /**
  * Clamps a number to a specified range.
+ * @param value - Value to clamp
+ * @param min - Minimum value
+ * @param max - Maximum value
+ * @returns Clamped value
  */
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
-}
-
-/**
- * Checks if two configurations are equal (shallow comparison).
- */
-function configsEqual(a: ProductConfig, b: ProductConfig): boolean {
-  return (
-    a.color === b.color &&
-    a.material === b.material &&
-    a.roughness === b.roughness &&
-    a.metalness === b.metalness &&
-    a.variant === b.variant &&
-    JSON.stringify(a.options) === JSON.stringify(b.options)
-  )
-}
-
-/**
- * Pushes a new state to history, handling max length and duplicate prevention.
- */
-function pushToHistory(history: HistoryState, newConfig: ProductConfig): HistoryState {
-  // Don't push if config hasn't changed
-  if (configsEqual(history.present, newConfig)) {
-    return history
-  }
-
-  const newPast = [...history.past, history.present]
-
-  // Limit history size
-  if (newPast.length > MAX_HISTORY_LENGTH) {
-    newPast.shift()
-  }
-
-  return {
-    past: newPast,
-    present: newConfig,
-    future: [], // Clear future on new change (branching)
-  }
 }
 
 // ============================================================================
@@ -106,6 +82,15 @@ function pushToHistory(history: HistoryState, newConfig: ProductConfig): History
  *
  * Provides access to configuration state, UI state, history,
  * and all associated actions.
+ *
+ * History System Architecture:
+ * - past: Array of previous configurations (for undo)
+ * - present: Current active configuration
+ * - future: Array of undone configurations (for redo)
+ *
+ * Branching Behavior:
+ * When a new change occurs after undo operations, the future
+ * stack is cleared, creating a new branch in history.
  *
  * @example
  * // In a client component
@@ -119,7 +104,7 @@ export const useConfigStore = create<ConfigStore>()(
       // State
       // ========================================================================
 
-      config: { ...DEFAULT_CONFIG },
+      config: cloneConfig(DEFAULT_CONFIG),
       ui: createInitialUIState(),
       history: createInitialHistory(),
 
@@ -127,10 +112,14 @@ export const useConfigStore = create<ConfigStore>()(
       // Configuration Actions
       // ========================================================================
 
+      /**
+       * Sets the product color.
+       * Creates a history snapshot for undo support.
+       */
       setColor: (color: string) => {
         set(
           (state) => {
-            const newConfig = { ...state.config, color }
+            const newConfig = cloneConfig({ ...state.config, color })
             return {
               config: newConfig,
               history: pushToHistory(state.history, newConfig),
@@ -141,40 +130,53 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Sets the material type.
+       * Auto-adjusts roughness and metalness based on material presets.
+       * Creates a history snapshot for undo support.
+       */
       setMaterial: (material: MaterialType) => {
         set(
           (state) => {
             // Auto-adjust material properties based on material type
-            let metalness = state.config.metalness
-            let roughness = state.config.roughness
+            // These presets provide sensible defaults for each material
+            let metalness: number
+            let roughness: number
 
-            if (material === 'metal') {
-              metalness = 1
-              roughness = 0.2
-            } else if (material === 'glass') {
-              metalness = 0
-              roughness = 0.05
-            } else if (material === 'fabric') {
-              metalness = 0
-              roughness = 0.9
-            } else if (material === 'wood') {
-              metalness = 0
-              roughness = 0.8
-            } else if (material === 'ceramic') {
-              metalness = 0
-              roughness = 0.3
-            } else {
-              // plastic
-              metalness = 0
-              roughness = 0.4
+            switch (material) {
+              case 'metal':
+                metalness = 1
+                roughness = 0.2
+                break
+              case 'glass':
+                metalness = 0
+                roughness = 0.05
+                break
+              case 'fabric':
+                metalness = 0
+                roughness = 0.9
+                break
+              case 'wood':
+                metalness = 0
+                roughness = 0.8
+                break
+              case 'ceramic':
+                metalness = 0
+                roughness = 0.3
+                break
+              case 'plastic':
+              default:
+                metalness = 0
+                roughness = 0.4
+                break
             }
 
-            const newConfig = {
+            const newConfig = cloneConfig({
               ...state.config,
               material,
               metalness,
               roughness,
-            }
+            })
 
             return {
               config: newConfig,
@@ -186,11 +188,15 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Sets the surface roughness (0-1).
+       * Value is clamped to valid range.
+       */
       setRoughness: (roughness: number) => {
         const clampedValue = clamp(roughness, 0, 1)
         set(
           (state) => {
-            const newConfig = { ...state.config, roughness: clampedValue }
+            const newConfig = cloneConfig({ ...state.config, roughness: clampedValue })
             return {
               config: newConfig,
               history: pushToHistory(state.history, newConfig),
@@ -201,11 +207,15 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Sets the metalness value (0-1).
+       * Value is clamped to valid range.
+       */
       setMetalness: (metalness: number) => {
         const clampedValue = clamp(metalness, 0, 1)
         set(
           (state) => {
-            const newConfig = { ...state.config, metalness: clampedValue }
+            const newConfig = cloneConfig({ ...state.config, metalness: clampedValue })
             return {
               config: newConfig,
               history: pushToHistory(state.history, newConfig),
@@ -216,10 +226,13 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Sets the product variant.
+       */
       setVariant: (variant: string) => {
         set(
           (state) => {
-            const newConfig = { ...state.config, variant }
+            const newConfig = cloneConfig({ ...state.config, variant })
             return {
               config: newConfig,
               history: pushToHistory(state.history, newConfig),
@@ -230,17 +243,20 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Toggles a product option on/off.
+       */
       toggleOption: (option: string) => {
         set(
           (state) => {
             const currentValue = state.config.options[option] ?? false
-            const newConfig = {
+            const newConfig = cloneConfig({
               ...state.config,
               options: {
                 ...state.config.options,
                 [option]: !currentValue,
               },
-            }
+            })
             return {
               config: newConfig,
               history: pushToHistory(state.history, newConfig),
@@ -251,10 +267,15 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Applies a partial configuration update.
+       * Used for AI-generated configs and batch updates.
+       * Creates a single history snapshot regardless of how many fields change.
+       */
       applyConfig: (partial: PartialProductConfig) => {
         set(
           (state) => {
-            // Validate numeric ranges if provided
+            // Validate and clamp numeric ranges
             const validatedPartial = { ...partial }
             if (validatedPartial.roughness !== undefined) {
               validatedPartial.roughness = clamp(validatedPartial.roughness, 0, 1)
@@ -263,7 +284,7 @@ export const useConfigStore = create<ConfigStore>()(
               validatedPartial.metalness = clamp(validatedPartial.metalness, 0, 1)
             }
 
-            const newConfig = { ...state.config, ...validatedPartial }
+            const newConfig = cloneConfig({ ...state.config, ...validatedPartial })
             return {
               config: newConfig,
               history: pushToHistory(state.history, newConfig),
@@ -274,10 +295,14 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Resets configuration to default values.
+       * Creates a history snapshot so the reset can be undone.
+       */
       resetConfig: () => {
         set(
           (state) => {
-            const newConfig = { ...DEFAULT_CONFIG }
+            const newConfig = cloneConfig(DEFAULT_CONFIG)
             return {
               config: newConfig,
               history: pushToHistory(state.history, newConfig),
@@ -292,14 +317,26 @@ export const useConfigStore = create<ConfigStore>()(
       // UI Actions
       // ========================================================================
 
+      /**
+       * Sets the currently selected product part.
+       * Does not affect history (UI-only state).
+       */
       selectPart: (part: string | null) => {
         set({ ui: { ...get().ui, selectedPart: part } }, undefined, 'selectPart')
       },
 
+      /**
+       * Sets the currently hovered product part.
+       * Does not affect history (UI-only state).
+       */
       hoverPart: (part: string | null) => {
         set({ ui: { ...get().ui, hoveredPart: part } }, undefined, 'hoverPart')
       },
 
+      /**
+       * Toggles a panel's open state.
+       * Closes the panel if already open, opens it otherwise.
+       */
       togglePanel: (panel: PanelType) => {
         set(
           (state) => ({
@@ -313,10 +350,16 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Sets the global loading state.
+       */
       setLoading: (isLoading: boolean) => {
         set({ ui: { ...get().ui, isLoading } }, undefined, 'setLoading')
       },
 
+      /**
+       * Sets or clears the error message.
+       */
       setError: (error: string | null) => {
         set({ ui: { ...get().ui, error } }, undefined, 'setError')
       },
@@ -325,25 +368,35 @@ export const useConfigStore = create<ConfigStore>()(
       // History Actions
       // ========================================================================
 
+      /**
+       * Undoes the last configuration change.
+       *
+       * Moves the most recent past state to present,
+       * and current present to future (for redo).
+       *
+       * No-op if history is empty.
+       */
       undo: () => {
         set(
           (state) => {
-            if (state.history.past.length === 0) {
+            // Validate history state before operating
+            if (!isValidHistory(state.history)) {
+              if (process.env.NODE_ENV === 'development') {
+                console.error('[History] Invalid history state detected in undo')
+              }
+              return { history: recoverHistory(state.config) }
+            }
+
+            const newHistory = undoHistory(state.history)
+
+            // If history didn't change, nothing to undo
+            if (newHistory === state.history) {
               return state
             }
 
-            const previous = state.history.past[state.history.past.length - 1]
-            if (!previous) return state
-
-            const newPast = state.history.past.slice(0, -1)
-
             return {
-              config: previous,
-              history: {
-                past: newPast,
-                present: previous,
-                future: [state.history.present, ...state.history.future],
-              },
+              config: newHistory.present,
+              history: newHistory,
             }
           },
           undefined,
@@ -351,25 +404,35 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Redoes the last undone configuration change.
+       *
+       * Moves the first future state to present,
+       * and current present to past.
+       *
+       * No-op if no future states exist.
+       */
       redo: () => {
         set(
           (state) => {
-            if (state.history.future.length === 0) {
+            // Validate history state before operating
+            if (!isValidHistory(state.history)) {
+              if (process.env.NODE_ENV === 'development') {
+                console.error('[History] Invalid history state detected in redo')
+              }
+              return { history: recoverHistory(state.config) }
+            }
+
+            const newHistory = redoHistory(state.history)
+
+            // If history didn't change, nothing to redo
+            if (newHistory === state.history) {
               return state
             }
 
-            const next = state.history.future[0]
-            if (!next) return state
-
-            const newFuture = state.history.future.slice(1)
-
             return {
-              config: next,
-              history: {
-                past: [...state.history.past, state.history.present],
-                present: next,
-                future: newFuture,
-              },
+              config: newHistory.present,
+              history: newHistory,
             }
           },
           undefined,
@@ -377,22 +440,30 @@ export const useConfigStore = create<ConfigStore>()(
         )
       },
 
+      /**
+       * Checks if undo is available.
+       * @returns True if there are past states to undo
+       */
       canUndo: () => {
-        return get().history.past.length > 0
+        return canUndoUtil(get().history)
       },
 
+      /**
+       * Checks if redo is available.
+       * @returns True if there are future states to redo
+       */
       canRedo: () => {
-        return get().history.future.length > 0
+        return canRedoUtil(get().history)
       },
 
+      /**
+       * Clears all history (past and future).
+       * Current configuration is preserved as the new present.
+       */
       clearHistory: () => {
         set(
           (state) => ({
-            history: {
-              past: [],
-              present: state.config,
-              future: [],
-            },
+            history: clearHistoryUtil(state.config),
           }),
           undefined,
           'clearHistory'
@@ -416,7 +487,7 @@ export const useConfigStore = create<ConfigStore>()(
  */
 export function resetStore(): void {
   useConfigStore.setState({
-    config: { ...DEFAULT_CONFIG },
+    config: cloneConfig(DEFAULT_CONFIG),
     ui: createInitialUIState(),
     history: createInitialHistory(),
   })
@@ -437,4 +508,12 @@ export function getStoreSnapshot(): {
     ui: state.ui,
     history: state.history,
   }
+}
+
+/**
+ * Gets the current history size (past + future entries).
+ * @returns Total number of stored history snapshots
+ */
+export function getHistorySize(): number {
+  return getHistorySizeUtil(useConfigStore.getState().history)
 }
