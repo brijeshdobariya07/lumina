@@ -32,6 +32,50 @@ export default tseslint.config(
       ...reactPlugin.configs['jsx-runtime'].rules,
       ...reactHooksPlugin.configs.recommended.rules,
       'react-hooks/exhaustive-deps': 'error',
+      // Allow React Three Fiber's custom JSX properties
+      'react/no-unknown-property': [
+        'error',
+        {
+          ignore: [
+            // R3F Canvas props
+            'args',
+            'attach',
+            'object',
+            'dispose',
+            // Geometry props
+            'wireframe',
+            'flatShading',
+            // Material props
+            'transparent',
+            'opacity',
+            'side',
+            'depthTest',
+            'depthWrite',
+            // Mesh props
+            'castShadow',
+            'receiveShadow',
+            'frustumCulled',
+            'renderOrder',
+            // Light props
+            'intensity',
+            'decay',
+            'distance',
+            'angle',
+            'penumbra',
+            // Camera props
+            'fov',
+            'near',
+            'far',
+            'position',
+            'rotation',
+            'scale',
+            'lookAt',
+            // Animation
+            'morphTargetInfluences',
+            'morphTargetDictionary',
+          ],
+        },
+      ],
 
       // Next.js rules
       ...nextPlugin.configs.recommended.rules,

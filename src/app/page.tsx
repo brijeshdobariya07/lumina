@@ -1,9 +1,13 @@
 import { Suspense } from 'react'
+import { CanvasWrapper } from '@/components/canvas'
 
-function CanvasPlaceholder() {
+function CanvasLoadingPlaceholder() {
   return (
     <div className="flex h-full items-center justify-center bg-neutral-100">
-      <p className="text-neutral-500">3D Canvas</p>
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-600" />
+        <span className="text-sm text-neutral-500">Loading 3D viewer...</span>
+      </div>
     </div>
   )
 }
@@ -36,8 +40,8 @@ export default function HomePage() {
       <div className="flex flex-1 overflow-hidden">
         {/* 3D Canvas Area */}
         <section className="flex-1" aria-label="3D Product Viewer">
-          <Suspense fallback={<CanvasPlaceholder />}>
-            <CanvasPlaceholder />
+          <Suspense fallback={<CanvasLoadingPlaceholder />}>
+            <CanvasWrapper ariaLabel="Product configurator 3D view" />
           </Suspense>
         </section>
 
