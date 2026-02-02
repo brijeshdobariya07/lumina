@@ -39,6 +39,8 @@ import { useGLTF } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import type * as THREE from 'three'
 import { disposeObject } from '@/lib/utils/three-loader'
+import type { MaterialType } from '@/types/config'
+import { ProductMaterial } from './Materials'
 
 // ============================================================================
 // Types
@@ -94,6 +96,24 @@ interface ProductProps {
    * @default true
    */
   visible?: boolean | undefined
+  /**
+   * Product color as hex string.
+   * @default '#3B82F6'
+   */
+  color?: string | undefined
+  /**
+   * Material type preset.
+   * @default 'plastic'
+   */
+  materialType?: MaterialType | undefined
+  /**
+   * Surface roughness override (0-1).
+   */
+  roughness?: number | undefined
+  /**
+   * Metalness override (0-1).
+   */
+  metalness?: number | undefined
 }
 
 // ============================================================================
@@ -111,7 +131,7 @@ const DEFAULT_MODEL_PATH = '/models/product.glb'
 
 /**
  * Fallback product placeholder shown when model fails to load.
- * Renders a simple box geometry as placeholder.
+ * Renders a simple box geometry as placeholder with configurable material.
  */
 function ProductFallback({
   position = [0, 0, 0],
@@ -119,6 +139,10 @@ function ProductFallback({
   scale = 1,
   onMeshClick,
   onMeshHover,
+  color,
+  materialType,
+  roughness,
+  metalness,
 }: Omit<ProductProps, 'modelPath' | 'visible'>): React.ReactElement {
   const handleClick = useCallback(
     (event: ThreeEvent<MouseEvent>) => {
@@ -152,7 +176,7 @@ function ProductFallback({
       rotation={rotation}
       scale={[scale, scale, scale]}
     >
-      {/* Main body */}
+      {/* Main body with configurable material */}
       <mesh
         name="fallback-mesh"
         onClick={handleClick}
@@ -162,10 +186,11 @@ function ProductFallback({
         receiveShadow
       >
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial
-          color="#3B82F6"
-          roughness={0.5}
-          metalness={0}
+        <ProductMaterial
+          color={color}
+          material={materialType}
+          roughness={roughness}
+          metalness={metalness}
         />
       </mesh>
     </group>
@@ -287,6 +312,10 @@ export function Product({
   rotation = [0, 0, 0],
   scale = 1,
   visible = true,
+  color,
+  materialType,
+  roughness,
+  metalness,
 }: ProductProps): React.ReactElement | null {
   const [loadError, setLoadError] = useState<boolean>(false)
 
@@ -320,6 +349,10 @@ export function Product({
         scale={scale}
         onMeshClick={onMeshClick}
         onMeshHover={onMeshHover}
+        color={color}
+        materialType={materialType}
+        roughness={roughness}
+        metalness={metalness}
       />
     )
   }

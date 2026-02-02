@@ -15,6 +15,7 @@
 
 import React, { useEffect, useCallback } from 'react'
 import { Product } from './Product'
+import type { MaterialType } from '@/types/config'
 
 // ============================================================================
 // Types
@@ -34,6 +35,24 @@ interface ProductViewerProps {
    * Callback when pointer enters/exits a mesh.
    */
   onMeshHover?: ((meshName: string | null) => void) | undefined
+  /**
+   * Product color as hex string.
+   * @default '#3B82F6'
+   */
+  color?: string | undefined
+  /**
+   * Material type preset.
+   * @default 'plastic'
+   */
+  materialType?: MaterialType | undefined
+  /**
+   * Surface roughness override (0-1).
+   */
+  roughness?: number | undefined
+  /**
+   * Metalness override (0-1).
+   */
+  metalness?: number | undefined
 }
 
 // ============================================================================
@@ -62,6 +81,10 @@ export function ProductViewer({
   modelPath,
   onMeshClick,
   onMeshHover,
+  color,
+  materialType,
+  roughness,
+  metalness,
 }: ProductViewerProps): React.ReactElement {
   // Preload the product model on mount
   useEffect(() => {
@@ -92,6 +115,10 @@ export function ProductViewer({
       position={[0, 0, 0]}
       rotation={[0, 0, 0]}
       scale={1}
+      color={color}
+      materialType={materialType}
+      roughness={roughness}
+      metalness={metalness}
     />
   )
 }

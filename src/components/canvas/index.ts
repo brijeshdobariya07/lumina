@@ -16,3 +16,10 @@ export { Product } from './Product'
 export { ProductViewer } from './ProductViewer'
 export { ConfiguratorCanvas } from './ConfiguratorCanvas'
 export { ConfiguratorContent } from './ConfiguratorContent'
+export {
+  ProductMaterial,
+  AnimatedMaterial,
+  ConfigurableMesh,
+  useMaterialProperties,
+  useMaterialTransition,
+} from './Materials'
