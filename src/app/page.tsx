@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { CanvasWrapper } from '@/components/canvas'
+import { ConfiguratorCanvas } from '@/components/canvas'
 
 function CanvasLoadingPlaceholder() {
   return (
@@ -41,7 +41,7 @@ export default function HomePage() {
         {/* 3D Canvas Area */}
         <section className="flex-1" aria-label="3D Product Viewer">
           <Suspense fallback={<CanvasLoadingPlaceholder />}>
-            <CanvasWrapper ariaLabel="Product configurator 3D view" />
+            <ConfiguratorCanvas ariaLabel="Product configurator 3D view" />
           </Suspense>
         </section>
 

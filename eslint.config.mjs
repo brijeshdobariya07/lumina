@@ -63,6 +63,8 @@ export default tseslint.config(
             'color',
             'groundColor',
             'envMapIntensity',
+            'roughness',
+            'metalness',
             // Mesh props
             'castShadow',
             'receiveShadow',
