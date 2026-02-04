@@ -5,4 +5,4 @@ Read all documents...
 @plan/VISION.md
 
 follow process properly
-Begin @plan/phase3/module-3.6-performance-optimization.md
+Begin @plan/phase4/module-4.1-zod-schemas.md
