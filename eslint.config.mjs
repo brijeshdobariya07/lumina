@@ -113,6 +113,14 @@ export default tseslint.config(
             'preset',
             'environmentIntensity',
             'backgroundBlurriness',
+            // Canvas additional props
+            'flat',
+            'linear',
+            // Object3D userData
+            'userData',
+            // Instanced mesh props
+            'count',
+            'instanceMatrix',
           ],
         },
       ],

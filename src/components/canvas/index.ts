@@ -24,3 +24,15 @@ export {
   useMaterialProperties,
   useMaterialTransition,
 } from './Materials'
+export {
+  PerformanceMonitor,
+  usePerformanceStatus,
+} from './PerformanceMonitor'
+export {
+  LODLevel,
+  LODContainer,
+  SimpleLOD,
+  FallbackGeometry,
+  InstancedMesh,
+  useLODLevel,
+} from './LOD'

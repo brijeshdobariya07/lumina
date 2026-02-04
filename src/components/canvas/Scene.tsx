@@ -39,12 +39,14 @@
  * - powerPreference set to 'high-performance'
  */
 
-import React, { Suspense } from 'react'
+import React, { Suspense, useState, useCallback } from 'react'
 import { Canvas } from '@react-three/fiber'
+import { PerformanceMonitor as DreiPerformanceMonitor } from '@react-three/drei'
 import { Environment } from './Environment'
 import { Lighting } from './Lighting'
 import { Debug } from './Debug'
 import { Camera } from './Camera'
+import { PerformanceMonitor } from './PerformanceMonitor'
 
 // ============================================================================
 // Types
@@ -66,6 +68,24 @@ interface SceneProps {
    * @default true in development
    */
   debug?: boolean
+  /**
+   * Whether to show performance monitoring (dev only).
+   * @default false
+   */
+  showPerf?: boolean | undefined
+  /**
+   * Initial DPR (device pixel ratio).
+   * Will be adjusted by adaptive quality system.
+   * @default [1, 2]
+   */
+  dpr?: [number, number] | undefined
+  /**
+   * Frame loop mode.
+   * 'always' - continuous rendering
+   * 'demand' - render only when needed (better for static scenes)
+   * @default 'always'
+   */
+  frameloop?: 'always' | 'demand' | undefined
 }
 
 // ============================================================================
@@ -177,6 +197,8 @@ function SceneRoot({
  * - Three-point light rig
  * - World coordinate system
  * - Debug helpers (dev)
+ * - Performance monitoring (dev)
+ * - Adaptive quality system
  *
  * @param props - Scene component props
  * @returns React Three Fiber Canvas with full scene setup
@@ -197,13 +219,43 @@ function SceneRoot({
  * <Scene debug={false}>
  *   <ProductModel />
  * </Scene>
+ *
+ * // With performance monitoring
+ * <Scene showPerf>
+ *   <ProductModel />
+ * </Scene>
  * ```
  */
 export function Scene({
   children,
   shadows = false,
   debug = true,
+  showPerf = false,
+  dpr: initialDpr = [1, 2],
+  frameloop = 'always',
 }: SceneProps): React.ReactElement {
+  // Adaptive DPR state for performance optimization
+  const [dpr, setDpr] = useState<[number, number]>(initialDpr)
+
+  // Handle performance regression - reduce DPR
+  const handleDecline = useCallback(() => {
+    setDpr((current) => {
+      const newMax = Math.max(1, current[1] - 0.5)
+      if (process.env.NODE_ENV === 'development') {
+        console.log('[Performance] Reducing DPR to:', [current[0], newMax])
+      }
+      return [current[0], newMax]
+    })
+  }, [])
+
+  // Handle performance improvement - can increase DPR
+  const handleIncline = useCallback(() => {
+    setDpr((current) => {
+      const newMax = Math.min(initialDpr[1], current[1] + 0.25)
+      return [current[0], newMax]
+    })
+  }, [initialDpr])
+
   return (
     <Canvas
       // WebGL renderer configuration
@@ -212,23 +264,45 @@ export function Scene({
         alpha: false,
         preserveDrawingBuffer: false,
         powerPreference: 'high-performance',
+        // Precision hints for mobile performance
+        precision: 'highp',
+        // Disable depth buffer read for performance
+        depth: true,
+        stencil: false,
+        // Logarithmic depth buffer for better precision at distance
+        logarithmicDepthBuffer: false,
       }}
-      // Responsive pixel ratio (clamped for performance)
-      dpr={[1, 2]}
+      // Adaptive pixel ratio (adjusted based on performance)
+      dpr={dpr}
       // Shadow support (when enabled)
       shadows={shadows}
-      // Use default frameloop for consistent updates
-      frameloop="always"
+      // Frameloop mode
+      frameloop={frameloop}
+      // Flat rendering for performance (no tonemapping)
+      flat={false}
+      // Linear color space for accurate colors
+      linear={false}
     >
       {/* Background color */}
       <color attach="background" args={['#f5f5f5']} />
 
-      {/* Suspense boundary for async 3D content */}
-      <Suspense fallback={<SceneLoader />}>
-        <SceneRoot shadows={shadows} debug={debug}>
-          {children}
-        </SceneRoot>
-      </Suspense>
+      {/* Adaptive quality controller (drei) */}
+      <DreiPerformanceMonitor
+        onDecline={handleDecline}
+        onIncline={handleIncline}
+        flipflops={3} // Allow 3 quality changes before stabilizing
+        bounds={(fps) => [fps > 30 ? 0 : 1, fps < 60 ? 1 : 0]}
+      >
+        {/* Suspense boundary for async 3D content */}
+        <Suspense fallback={<SceneLoader />}>
+          <SceneRoot shadows={shadows} debug={debug}>
+            {children}
+          </SceneRoot>
+        </Suspense>
+
+        {/* Performance monitoring (dev only) */}
+        {showPerf && <PerformanceMonitor showStats logMetrics={false} />}
+      </DreiPerformanceMonitor>
     </Canvas>
   )
 }
