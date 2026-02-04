@@ -5,4 +5,4 @@ Read all documents...
 @plan/VISION.md
 
 follow process properly
-Begin @plan/phase3/module-3.4-material-system.md
+Begin @plan/phase3/module-3.5-camera-controls.md

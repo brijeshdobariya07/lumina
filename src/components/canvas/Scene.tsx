@@ -14,6 +14,7 @@
  * <Canvas>
  *   <Suspense>
  *     <SceneRoot>
+ *       <Camera />
  *       <Environment />
  *       <Lighting />
  *       <WorldGroup>
@@ -43,6 +44,7 @@ import { Canvas } from '@react-three/fiber'
 import { Environment } from './Environment'
 import { Lighting } from './Lighting'
 import { Debug } from './Debug'
+import { Camera } from './Camera'
 
 // ============================================================================
 // Types
@@ -142,6 +144,9 @@ function SceneRoot({
 }: SceneRootProps): React.ReactElement {
   return (
     <group name="scene-root">
+      {/* Camera and Controls - perspective camera with orbit controls */}
+      <Camera />
+
       {/* HDRI Environment - provides IBL for reflections */}
       <Environment preset="studio" />
 
@@ -167,7 +172,7 @@ function SceneRoot({
  * Renders a configured R3F Canvas with the complete scene hierarchy:
  * - Optimized WebGL settings
  * - Responsive DPR handling
- * - Default camera position
+ * - Camera with orbit controls
  * - Environment lighting
  * - Three-point light rig
  * - World coordinate system
@@ -210,13 +215,6 @@ export function Scene({
       }}
       // Responsive pixel ratio (clamped for performance)
       dpr={[1, 2]}
-      // Default camera settings
-      camera={{
-        fov: 45,
-        near: 0.1,
-        far: 100,
-        position: [0, 0, 5],
-      }}
       // Shadow support (when enabled)
       shadows={shadows}
       // Use default frameloop for consistent updates
