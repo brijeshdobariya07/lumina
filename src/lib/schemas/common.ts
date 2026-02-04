@@ -51,7 +51,8 @@ export const PATTERNS = {
   HEX_COLOR_STRICT: /^#[0-9A-Fa-f]{6}$/,
   /** Alphanumeric with hyphens and underscores */
   SAFE_IDENTIFIER: /^[a-zA-Z0-9_-]+$/,
-  /** Control characters to reject */
+  /** Control characters to reject (intentionally matches control chars for security) */
+  // eslint-disable-next-line no-control-regex
   CONTROL_CHARS: /[\x00-\x1F\x7F]/,
 } as const
 

@@ -38,7 +38,7 @@ import {
   getFirstErrorMessage,
   INPUT_LIMITS,
 } from './common'
-import type { PartialProductConfig, ProductConfig } from '@/types/config'
+import type { PartialProductConfig } from '@/types/config'
 
 // ============================================================================
 // AI Response Schemas
@@ -121,7 +121,7 @@ export const AIStreamingChunkSchema = z.object({
   /**
    * Partial configuration (may be incomplete during streaming).
    */
-  config: z.record(z.unknown()).optional()
+  config: z.record(z.string(), z.unknown()).optional()
     .describe('Partial streaming configuration'),
 
   /**
@@ -342,7 +342,18 @@ export function extractConfigFromResponse(data: unknown): PartialProductConfig |
   const result = AIConfigResponseSchema.safeParse(data)
 
   if (result.success) {
-    return result.data.config
+    // Build clean partial config to satisfy exactOptionalPropertyTypes
+    const config = result.data.config
+    const partial: PartialProductConfig = {}
+
+    if (config.color !== undefined) partial.color = config.color
+    if (config.material !== undefined) partial.material = config.material
+    if (config.roughness !== undefined) partial.roughness = config.roughness
+    if (config.metalness !== undefined) partial.metalness = config.metalness
+    if (config.variant !== undefined) partial.variant = config.variant
+    if (config.options !== undefined) partial.options = config.options
+
+    return partial
   }
 
   // Log validation failure in development

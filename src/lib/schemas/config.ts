@@ -174,8 +174,9 @@ export const PartialConfigSchema = ConfigSchema.partial()
  * Deep partial configuration schema.
  *
  * Allows partial nested objects (for future nested configurations).
+ * Note: In Zod v4, deepPartial is not available on strict objects, using partial instead.
  */
-export const DeepPartialConfigSchema = ConfigSchema.deepPartial()
+export const DeepPartialConfigSchema = ConfigSchema.partial()
   .describe('Deep partial product configuration')
 
 // ============================================================================
@@ -345,12 +346,17 @@ export function validateAndMerge(
     }
   }
 
+  // Explicitly build merged config to satisfy exactOptionalPropertyTypes
+  const partial = result.data
   const merged: ProductConfig = {
-    ...base,
-    ...result.data,
+    color: partial.color ?? base.color,
+    material: partial.material ?? base.material,
+    roughness: partial.roughness ?? base.roughness,
+    metalness: partial.metalness ?? base.metalness,
+    variant: partial.variant ?? base.variant,
     options: {
       ...base.options,
-      ...(result.data.options ?? {}),
+      ...(partial.options ?? {}),
     },
   }
 

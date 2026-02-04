@@ -5,4 +5,4 @@ Read all documents...
 @plan/VISION.md
 
 follow process properly
-Begin @plan/phase4/module-4.1-zod-schemas.md
+Begin @plan/phase4/module-4.2-ai-server-actions.md
