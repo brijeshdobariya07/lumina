@@ -10,6 +10,7 @@
  * - Prompt builders and utilities
  * - Provider configuration and factories
  * - Error classification and handling
+ * - Streaming utilities and managers
  *
  * Note: Server actions are exported from lib/actions/ai.ts
  */
@@ -59,3 +60,32 @@ export {
   classifyError,
   getErrorMessage,
 } from './providers'
+
+// ============================================================================
+// Streaming Utilities
+// ============================================================================
+
+export {
+  // Types
+  type StreamState,
+  type StreamMetadata,
+  type StreamUpdate,
+  type StreamOptions,
+  type StreamController,
+
+  // Constants
+  STREAM_DEFAULTS,
+
+  // Utilities
+  generateStreamId,
+
+  // Classes
+  IncrementalParser,
+  DebouncedEmitter,
+  StreamStateMachine,
+  StreamManager,
+
+  // Helpers
+  createStreamTimeout,
+  withTimeout,
+} from './streaming'
