@@ -34,7 +34,7 @@
 'use client'
 
 import type React from 'react'
-import { memo, useRef, useEffect, useCallback } from 'react'
+import { memo, useRef, useEffect, useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useModal, useReducedMotion, useFocusTrap, type ModalConfig } from './hooks'
 
@@ -125,10 +125,19 @@ function StandaloneModalComponent({
   className = '',
 }: StandaloneModalProps): React.JSX.Element | null {
   const modalRef = useRef<HTMLDivElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
   const prefersReducedMotion = useReducedMotion()
+  const [isExiting, setIsExiting] = useState(false)
 
   // Focus trap
-  useFocusTrap(modalRef, open)
+  useFocusTrap(modalRef, open && !isExiting)
+
+  // Store previous focus when opening
+  useEffect(() => {
+    if (open && !isExiting) {
+      previousFocusRef.current = document.activeElement as HTMLElement
+    }
+  }, [open, isExiting])
 
   // Lock body scroll
   useEffect(() => {
@@ -140,32 +149,54 @@ function StandaloneModalComponent({
     }
   }, [open])
 
+  // Handle close with animation and focus restoration
+  const handleClose = useCallback(() => {
+    if (prefersReducedMotion) {
+      // Restore focus before closing
+      if (previousFocusRef.current?.focus) {
+        previousFocusRef.current.focus()
+      }
+      onClose()
+      return
+    }
+
+    setIsExiting(true)
+    setTimeout(() => {
+      setIsExiting(false)
+      // Restore focus after animation
+      if (previousFocusRef.current?.focus) {
+        previousFocusRef.current.focus()
+      }
+      onClose()
+    }, 150)
+  }, [onClose, prefersReducedMotion])
+
   // Handle escape key
   useEffect(() => {
-    if (!open) return
+    if (!open || isExiting) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose()
+        handleClose()
       }
     }
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
+  }, [open, isExiting, handleClose])
 
   // Handle backdrop click
   const handleBackdropClick = useCallback(() => {
     if (dismissible) {
-      onClose()
+      handleClose()
     }
-  }, [dismissible, onClose])
+  }, [dismissible, handleClose])
 
   // Handle confirm
   const handleConfirm = useCallback(() => {
     onConfirm?.()
-    onClose()
-  }, [onConfirm, onClose])
+    handleClose()
+  }, [onConfirm, handleClose])
 
   if (!open || typeof document === 'undefined') {
     return null
@@ -193,7 +224,7 @@ function StandaloneModalComponent({
         className={`
           absolute inset-0
           bg-black/50 backdrop-blur-sm
-          ${prefersReducedMotion ? '' : 'animate-fade-in'}
+          ${prefersReducedMotion ? '' : isExiting ? 'animate-fade-out' : 'animate-fade-in'}
         `.trim().replace(/\s+/g, ' ')}
         onClick={handleBackdropClick}
         aria-hidden="true"
@@ -207,7 +238,7 @@ function StandaloneModalComponent({
           w-full max-w-md
           bg-white dark:bg-gray-800
           rounded-xl shadow-2xl
-          ${prefersReducedMotion ? '' : 'animate-scale-in'}
+          ${prefersReducedMotion ? '' : isExiting ? 'animate-scale-out' : 'animate-scale-in'}
         `.trim().replace(/\s+/g, ' ')}
         onClick={(e) => e.stopPropagation()}
       >
@@ -221,13 +252,15 @@ function StandaloneModalComponent({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="
               p-1 rounded-md
               text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200
               hover:bg-gray-100 dark:hover:bg-gray-700
+              active:bg-gray-200 dark:active:bg-gray-600
               focus:outline-none focus:ring-2 focus:ring-gray-500
-              transition-colors
+              transition-all duration-100
+              active:scale-95
             "
             aria-label="Close modal"
           >
@@ -252,16 +285,18 @@ function StandaloneModalComponent({
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-200 dark:border-gray-700">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="
               px-4 py-2
               text-sm font-medium
               text-gray-700 dark:text-gray-300
               bg-gray-100 dark:bg-gray-700
               hover:bg-gray-200 dark:hover:bg-gray-600
+              active:bg-gray-300 dark:active:bg-gray-500
               rounded-lg
               focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2
-              transition-colors
+              transition-all duration-100
+              active:scale-[0.98]
             "
           >
             {cancelLabel}
@@ -274,9 +309,11 @@ function StandaloneModalComponent({
                 px-4 py-2
                 text-sm font-medium text-white
                 ${confirmButtonClass}
+                active:brightness-90
                 rounded-lg
                 focus:outline-none focus:ring-2 focus:ring-offset-2
-                transition-colors
+                transition-all duration-100
+                active:scale-[0.98]
               `.trim().replace(/\s+/g, ' ')}
             >
               {confirmLabel}

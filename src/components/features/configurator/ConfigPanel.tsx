@@ -30,7 +30,7 @@
 'use client'
 
 import type React from 'react'
-import { useCallback, memo } from 'react'
+import { useCallback, useEffect, memo } from 'react'
 import { ColorPicker } from './controls/ColorPicker'
 import { Slider } from './controls/Slider'
 import { Select, type SelectOption } from './controls/Select'
@@ -111,7 +111,7 @@ function PanelHeader({
           type="button"
           onClick={onUndo}
           disabled={!canUndo}
-          className="p-2 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-gray-500"
+          className="p-2 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-100 active:scale-95 focus:outline-none focus:ring-2 focus:ring-gray-500"
           aria-label="Undo"
           title="Undo (Ctrl+Z)"
         >
@@ -125,7 +125,7 @@ function PanelHeader({
           type="button"
           onClick={onRedo}
           disabled={!canRedo}
-          className="p-2 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-gray-500"
+          className="p-2 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-100 active:scale-95 focus:outline-none focus:ring-2 focus:ring-gray-500"
           aria-label="Redo"
           title="Redo (Ctrl+Y)"
         >
@@ -138,7 +138,7 @@ function PanelHeader({
         <button
           type="button"
           onClick={onReset}
-          className="p-2 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-500"
+          className="p-2 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-all duration-100 active:scale-95 focus:outline-none focus:ring-2 focus:ring-gray-500"
           aria-label="Reset to defaults"
           title="Reset"
         >
@@ -152,7 +152,7 @@ function PanelHeader({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-500"
+            className="p-2 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-all duration-100 active:scale-95 focus:outline-none focus:ring-2 focus:ring-gray-500"
             aria-label="Close panel"
             title="Close"
           >
@@ -314,6 +314,40 @@ function ConfigPanelComponent({
     surface: true,
     options: false,
   })
+
+  // Keyboard shortcuts for undo/redo
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only handle when not in input fields
+      const target = e.target as HTMLElement
+      if (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable
+      ) {
+        return
+      }
+
+      const isMac = navigator.platform.toUpperCase().includes('MAC')
+      const ctrlKey = isMac ? e.metaKey : e.ctrlKey
+
+      // Ctrl/Cmd+Z for undo
+      if (ctrlKey && e.key === 'z' && !e.shiftKey && canUndo) {
+        e.preventDefault()
+        undo()
+        return
+      }
+
+      // Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y for redo
+      if (ctrlKey && ((e.key === 'z' && e.shiftKey) || e.key === 'y') && canRedo) {
+        e.preventDefault()
+        redo()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [canUndo, canRedo, undo, redo])
 
   // Handle material change
   const handleMaterialChange = useCallback(

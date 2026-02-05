@@ -241,9 +241,11 @@ export function ChatInput({
                 text-gray-700 dark:text-gray-300
                 bg-gray-100 dark:bg-gray-800
                 hover:bg-gray-200 dark:hover:bg-gray-700
+                active:bg-gray-300 dark:active:bg-gray-600
                 border border-gray-300 dark:border-gray-600
                 rounded-xl
-                transition-colors
+                transition-all duration-100
+                active:scale-[0.98]
                 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2
               "
               aria-label="Cancel response"
@@ -262,11 +264,13 @@ export function ChatInput({
               text-sm font-medium
               text-white
               bg-blue-600 hover:bg-blue-700
+              active:bg-blue-800
               disabled:bg-gray-300 dark:disabled:bg-gray-700
               disabled:text-gray-500 dark:disabled:text-gray-400
               disabled:cursor-not-allowed
               rounded-xl
-              transition-colors
+              transition-all duration-100
+              active:scale-[0.98]
               focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
             "
             aria-label="Send message"

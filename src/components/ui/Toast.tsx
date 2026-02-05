@@ -30,7 +30,7 @@
 'use client'
 
 import type React from 'react'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useToast, useReducedMotion, type Toast, type ToastPosition } from './hooks'
 
@@ -124,16 +124,25 @@ const TOAST_TYPE_STYLES = {
 function ToastItemComponent({ toast, onDismiss }: ToastItemProps): React.JSX.Element {
   const { id, message, type, action } = toast
   const prefersReducedMotion = useReducedMotion()
+  const [isExiting, setIsExiting] = useState(false)
   const styles = TOAST_TYPE_STYLES[type]
 
   const handleDismiss = useCallback(() => {
-    onDismiss(id)
-  }, [id, onDismiss])
+    if (prefersReducedMotion) {
+      onDismiss(id)
+      return
+    }
+    setIsExiting(true)
+    // Wait for exit animation before removing
+    setTimeout(() => {
+      onDismiss(id)
+    }, 200)
+  }, [id, onDismiss, prefersReducedMotion])
 
   const handleActionClick = useCallback(() => {
     action?.onClick()
-    onDismiss(id)
-  }, [action, id, onDismiss])
+    handleDismiss()
+  }, [action, handleDismiss])
 
   return (
     <div
@@ -145,7 +154,7 @@ function ToastItemComponent({ toast, onDismiss }: ToastItemProps): React.JSX.Ele
         px-4 py-3
         ${styles.bg} ${styles.border}
         border rounded-lg shadow-lg
-        ${prefersReducedMotion ? '' : 'animate-slide-in-right'}
+        ${prefersReducedMotion ? '' : isExiting ? 'animate-slide-out-right' : 'animate-slide-in-right'}
       `.trim().replace(/\s+/g, ' ')}
     >
       {/* Icon */}
