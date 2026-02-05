@@ -5,4 +5,4 @@ Read all documents...
 @plan/VISION.md
 
 follow process properly
-Begin @plan/phase4/module-4.4-validation-safety.md
+Begin @plan/phase4/module-4.5-error-recovery.md
