@@ -45,7 +45,9 @@ import {
   type InferredAISuccessResponse,
   ChatMessageSchema,
   ConfigSchema,
+  MaterialTypeSchema,
 } from '@/lib/schemas'
+import { HexColorSchema, UnitIntervalSchema } from '@/lib/schemas/common'
 import { buildPrompts, truncateMessage, isWithinTokenBudget } from '@/lib/ai/prompts'
 import {
   getConfigModel,
@@ -57,6 +59,69 @@ import {
 } from '@/lib/ai/providers'
 import type { ProductConfig, PartialProductConfig } from '@/types/config'
 import { DEFAULT_CONFIG } from '@/types/config'
+
+// ============================================================================
+// Gemini-Compatible Schema
+// ============================================================================
+
+/**
+ * Gemini-compatible schema for AI structured output.
+ *
+ * Gemini requires OBJECT types to have explicitly defined properties,
+ * so z.record() (dynamic keys) is not supported. This schema replaces
+ * the `options` field with an array of { key, enabled } objects.
+ *
+ * The AI output is then converted back to Record<string, boolean> format
+ * via {@link convertGeminiOutput}.
+ */
+const GeminiOptionSchema = z.object({
+  key: z.string().describe('Option name (e.g., engraving, giftWrap)'),
+  enabled: z.boolean().describe('Whether this option is enabled'),
+})
+
+const GeminiPartialConfigSchema = z.object({
+  color: HexColorSchema
+    .describe('Product color as hex value (e.g., #FF5733)')
+    .optional(),
+  material: MaterialTypeSchema.optional(),
+  roughness: UnitIntervalSchema
+    .describe('Surface roughness from 0 (smooth/glossy) to 1 (rough/matte)')
+    .optional(),
+  metalness: UnitIntervalSchema
+    .describe('Metallic appearance from 0 (non-metallic) to 1 (fully metallic)')
+    .optional(),
+  variant: z.string()
+    .describe('Product variant identifier')
+    .optional(),
+  options: z.array(GeminiOptionSchema)
+    .describe('Feature toggles as list of key-enabled pairs')
+    .optional(),
+}).describe('Partial product configuration for incremental updates')
+
+/** Inferred type from Gemini schema */
+type GeminiPartialConfig = z.infer<typeof GeminiPartialConfigSchema>
+
+/**
+ * Converts Gemini AI output (array-based options) to PartialProductConfig (record-based options).
+ */
+function convertGeminiOutput(data: GeminiPartialConfig): PartialProductConfig {
+  const partial: PartialProductConfig = {}
+
+  if (data.color !== undefined) partial.color = data.color
+  if (data.material !== undefined) partial.material = data.material
+  if (data.roughness !== undefined) partial.roughness = data.roughness
+  if (data.metalness !== undefined) partial.metalness = data.metalness
+  if (data.variant !== undefined) partial.variant = data.variant
+  if (data.options !== undefined) {
+    const optionsRecord: Record<string, boolean> = {}
+    for (const opt of data.options) {
+      optionsRecord[opt.key] = opt.enabled
+    }
+    partial.options = optionsRecord
+  }
+
+  return partial
+}
 
 // ============================================================================
 // Types
@@ -243,21 +308,21 @@ async function generateObjectWithTimeout(
 
     const { object } = await generateObject({
       model,
-      schema: PartialConfigSchema,
+      schema: GeminiPartialConfigSchema,
       system: prompts.system,
       prompt: `${prompts.developer}\n\n${prompts.user}`,
       temperature: DEFAULT_PROVIDER_CONFIG.temperature,
       abortSignal: controller.signal,
     })
 
-    // Validate the generated object
-    const validated = PartialConfigSchema.safeParse(object)
+    // Convert Gemini output format to PartialProductConfig
+    const config = convertGeminiOutput(object)
+
+    // Validate against canonical schema
+    const validated = PartialConfigSchema.safeParse(config)
     if (!validated.success) {
       throw new Error('Generated configuration failed validation')
     }
-
-    // Build clean partial config
-    const config = buildPartialConfig(validated.data)
 
     return createSuccessResponse(config, {
       confidence: 'high',
@@ -267,24 +332,6 @@ async function generateObjectWithTimeout(
   }
 }
 
-/**
- * Builds a clean partial config from validated data.
- *
- * @param data - Validated partial config data
- * @returns Clean partial config
- */
-function buildPartialConfig(data: z.infer<typeof PartialConfigSchema>): PartialProductConfig {
-  const partial: PartialProductConfig = {}
-
-  if (data.color !== undefined) partial.color = data.color
-  if (data.material !== undefined) partial.material = data.material
-  if (data.roughness !== undefined) partial.roughness = data.roughness
-  if (data.metalness !== undefined) partial.metalness = data.metalness
-  if (data.variant !== undefined) partial.variant = data.variant
-  if (data.options !== undefined) partial.options = data.options
-
-  return partial
-}
 
 // ============================================================================
 // Streaming Generation
@@ -341,14 +388,14 @@ export async function generateConfigurationStream(
 
     const { partialObjectStream } = streamObject({
       model,
-      schema: PartialConfigSchema,
+      schema: GeminiPartialConfigSchema,
       system: prompts.system,
       prompt: `${prompts.developer}\n\n${prompts.user}`,
       temperature: DEFAULT_PROVIDER_CONFIG.temperature,
     })
 
-    // Transform stream to clean partial configs
-    const stream = transformStream(partialObjectStream as AsyncIterable<unknown>)
+    // Transform stream to clean partial configs (Gemini format → standard format)
+    const stream = transformGeminiStream(partialObjectStream as AsyncIterable<unknown>)
 
     return { success: true, stream }
   } catch (error) {
@@ -364,19 +411,20 @@ export async function generateConfigurationStream(
 }
 
 /**
- * Transforms the partial object stream to clean partial configs.
+ * Transforms the Gemini partial object stream to clean partial configs.
  *
- * @param stream - Raw partial object stream
+ * Converts Gemini array-based options to record-based options on each chunk.
+ *
+ * @param stream - Raw partial object stream from Gemini
  * @returns Transformed stream of partial configs
  */
-async function* transformStream(
+async function* transformGeminiStream(
   stream: AsyncIterable<unknown>
 ): AsyncIterable<PartialProductConfig> {
   for await (const partial of stream) {
-    // Only yield if we have valid data
-    const validated = PartialConfigSchema.safeParse(partial)
-    if (validated.success) {
-      yield buildPartialConfig(validated.data)
+    const geminiResult = GeminiPartialConfigSchema.safeParse(partial)
+    if (geminiResult.success) {
+      yield convertGeminiOutput(geminiResult.data)
     }
   }
 }

@@ -2,14 +2,14 @@
  * AI Provider Abstraction
  *
  * Provider configuration and abstraction layer for LLM integration.
- * Supports multiple providers with Anthropic as primary.
+ * Supports multiple providers with Google Gemini as primary (free tier).
  *
  * @module lib/ai/providers
  *
  * @remarks
  * Provider Strategy:
- * - Primary: Anthropic (Claude)
- * - Secondary: OpenAI (future)
+ * - Primary: Google Gemini (free tier)
+ * - Secondary: Anthropic (Claude)
  * - Uses Vercel AI SDK for unified interface
  *
  * Security Notes:
@@ -18,7 +18,7 @@
  * - All providers server-side only
  */
 
-import { createAnthropic } from '@ai-sdk/anthropic'
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
 
 // ============================================================================
 // Provider Types
@@ -27,7 +27,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 /**
  * Supported AI provider types.
  */
-export type ProviderType = 'anthropic' | 'openai'
+export type ProviderType = 'google' | 'anthropic'
 
 /**
  * Provider configuration options.
@@ -50,11 +50,11 @@ export interface ProviderConfig {
 /**
  * Default provider configuration.
  *
- * Uses Claude 3.5 Sonnet for optimal balance of speed and quality.
+ * Uses Gemini 2.0 Flash for free-tier access with fast performance.
  */
 export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
-  type: 'anthropic',
-  model: 'claude-sonnet-4-20250514',
+  type: 'google',
+  model: 'gemini-2.0-flash',
   maxTokens: 1024,
   temperature: 0.3, // Low temperature for deterministic config generation
 } as const
@@ -64,11 +64,11 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
  */
 export const MODELS = {
   /** Fast, cost-effective model for simple requests */
-  FAST: 'claude-3-5-haiku-20241022',
+  FAST: 'gemini-2.0-flash-lite',
   /** Balanced model for most use cases */
-  BALANCED: 'claude-sonnet-4-20250514',
+  BALANCED: 'gemini-2.0-flash',
   /** High-quality model for complex requests */
-  QUALITY: 'claude-sonnet-4-20250514',
+  QUALITY: 'gemini-2.0-flash',
 } as const
 
 // ============================================================================
@@ -76,25 +76,25 @@ export const MODELS = {
 // ============================================================================
 
 /**
- * Creates an Anthropic provider instance.
+ * Creates a Google Gemini provider instance.
  *
  * Uses environment variable for API key.
  * Throws if API key is not configured.
  *
- * @returns Anthropic provider instance
- * @throws Error if ANTHROPIC_API_KEY is not set
+ * @returns Google AI provider instance
+ * @throws Error if GOOGLE_GENERATIVE_AI_API_KEY is not set
  */
-export function createAnthropicProvider() {
-  const apiKey = process.env.ANTHROPIC_API_KEY
+export function createGoogleProvider() {
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY
 
   if (!apiKey) {
     throw new Error(
-      'ANTHROPIC_API_KEY environment variable is not set. ' +
-      'Please add it to your .env.local file.'
+      'GOOGLE_GENERATIVE_AI_API_KEY environment variable is not set. ' +
+      'Get a free key from https://aistudio.google.com/apikey and add it to your .env.local file.'
     )
   }
 
-  return createAnthropic({
+  return createGoogleGenerativeAI({
     apiKey,
   })
 }
@@ -107,9 +107,9 @@ export function createAnthropicProvider() {
  */
 export function getConfigModel(config: Partial<ProviderConfig> = {}) {
   const { model } = { ...DEFAULT_PROVIDER_CONFIG, ...config }
-  const anthropic = createAnthropicProvider()
+  const google = createGoogleProvider()
 
-  return anthropic(model)
+  return google(model)
 }
 
 // ============================================================================
@@ -204,8 +204,8 @@ export function classifyError(error: unknown): AIErrorType {
   if (
     message.includes('api') ||
     message.includes('provider') ||
-    message.includes('anthropic') ||
-    message.includes('openai')
+    message.includes('google') ||
+    message.includes('gemini')
   ) {
     return 'PROVIDER_ERROR'
   }

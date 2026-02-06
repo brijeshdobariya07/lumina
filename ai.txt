@@ -4,5 +4,7 @@ Read all documents...
 @plan/MASTER_PLAN.md
 @plan/VISION.md
 
-follow process properly
+follow the process properly
 Begin @plan/phase5/module-5.6-system-integration.md
+
+update the current context in @claude.md

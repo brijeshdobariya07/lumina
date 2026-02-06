@@ -52,7 +52,7 @@ export {
   RETRY_CONFIG,
 
   // Factories
-  createAnthropicProvider,
+  createGoogleProvider,
   getConfigModel,
 
   // Utilities
