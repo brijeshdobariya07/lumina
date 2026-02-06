@@ -413,7 +413,9 @@ export async function generateConfigurationStream(
 /**
  * Transforms the Gemini partial object stream to clean partial configs.
  *
- * Converts Gemini array-based options to record-based options on each chunk.
+ * During streaming, partial objects are incrementally built by the AI SDK.
+ * Fields may be incomplete (e.g., color "#F" instead of "#FF5733"), so we
+ * extract only fully valid fields rather than rejecting the entire partial.
  *
  * @param stream - Raw partial object stream from Gemini
  * @returns Transformed stream of partial configs
@@ -422,9 +424,71 @@ async function* transformGeminiStream(
   stream: AsyncIterable<unknown>
 ): AsyncIterable<PartialProductConfig> {
   for await (const partial of stream) {
-    const geminiResult = GeminiPartialConfigSchema.safeParse(partial)
-    if (geminiResult.success) {
-      yield convertGeminiOutput(geminiResult.data)
+    if (partial === null || partial === undefined || typeof partial !== 'object') {
+      continue
+    }
+
+    const raw = partial as Record<string, unknown>
+    const config: PartialProductConfig = {}
+    let hasAnyField = false
+
+    // Extract color only if it's a complete valid hex color
+    if (typeof raw.color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(raw.color)) {
+      config.color = raw.color
+      hasAnyField = true
+    }
+
+    // Extract material if valid
+    if (typeof raw.material === 'string') {
+      const materialResult = MaterialTypeSchema.safeParse(raw.material)
+      if (materialResult.success) {
+        config.material = materialResult.data
+        hasAnyField = true
+      }
+    }
+
+    // Extract roughness if valid number in range
+    if (typeof raw.roughness === 'number' && raw.roughness >= 0 && raw.roughness <= 1) {
+      config.roughness = raw.roughness
+      hasAnyField = true
+    }
+
+    // Extract metalness if valid number in range
+    if (typeof raw.metalness === 'number' && raw.metalness >= 0 && raw.metalness <= 1) {
+      config.metalness = raw.metalness
+      hasAnyField = true
+    }
+
+    // Extract variant if valid string
+    if (typeof raw.variant === 'string' && raw.variant.length > 0) {
+      config.variant = raw.variant
+      hasAnyField = true
+    }
+
+    // Extract options (array-based Gemini format → record)
+    if (Array.isArray(raw.options) && raw.options.length > 0) {
+      const optionsRecord: Record<string, boolean> = {}
+      let hasValidOption = false
+      for (const opt of raw.options) {
+        if (
+          opt !== null &&
+          typeof opt === 'object' &&
+          typeof (opt as Record<string, unknown>).key === 'string' &&
+          typeof (opt as Record<string, unknown>).enabled === 'boolean'
+        ) {
+          optionsRecord[(opt as Record<string, unknown>).key as string] =
+            (opt as Record<string, unknown>).enabled as boolean
+          hasValidOption = true
+        }
+      }
+      if (hasValidOption) {
+        config.options = optionsRecord
+        hasAnyField = true
+      }
+    }
+
+    if (hasAnyField) {
+      yield config
     }
   }
 }

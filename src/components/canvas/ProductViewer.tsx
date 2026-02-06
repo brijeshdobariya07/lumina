@@ -16,6 +16,7 @@
 import React, { useEffect, useCallback } from 'react'
 import { Product } from './Product'
 import type { MaterialType } from '@/types/config'
+import { useRenderConfig } from '@/lib/store/selectors'
 
 // ============================================================================
 // Types
@@ -81,11 +82,20 @@ export function ProductViewer({
   modelPath,
   onMeshClick,
   onMeshHover,
-  color,
-  materialType,
-  roughness,
-  metalness,
+  color: colorProp,
+  materialType: materialTypeProp,
+  roughness: roughnessProp,
+  metalness: metalnessProp,
 }: ProductViewerProps): React.ReactElement {
+  // Read from the Zustand store so config panel changes apply to the 3D cube
+  const renderConfig = useRenderConfig()
+
+  // Props override store values if provided
+  const color = colorProp ?? renderConfig.color
+  const materialType = materialTypeProp ?? renderConfig.material
+  const roughness = roughnessProp ?? renderConfig.roughness
+  const metalness = metalnessProp ?? renderConfig.metalness
+
   // Preload the product model on mount
   useEffect(() => {
     Product.preload()
