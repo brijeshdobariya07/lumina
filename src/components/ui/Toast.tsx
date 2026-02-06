@@ -30,7 +30,7 @@
 'use client'
 
 import type React from 'react'
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useToast, useReducedMotion, type Toast, type ToastPosition } from './hooks'
 
@@ -238,11 +238,18 @@ function ToastContainerComponent({
 }: ToastContainerProps): React.JSX.Element | null {
   const { toasts, dismissToast, toastPosition } = useToast()
 
+  // Track client mount without setState-in-effect (hydration-safe)
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  )
+
   // Only show last N toasts
   const visibleToasts = toasts.slice(-maxVisible)
 
-  // Don't render if no toasts or if we're on the server
-  if (typeof document === 'undefined') {
+  // Don't render until mounted on client (prevents hydration mismatch)
+  if (!mounted) {
     return null
   }
 

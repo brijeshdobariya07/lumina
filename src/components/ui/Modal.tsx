@@ -198,7 +198,7 @@ function StandaloneModalComponent({
     handleClose()
   }, [onConfirm, handleClose])
 
-  if (!open || typeof document === 'undefined') {
+  if (!open) {
     return null
   }
 

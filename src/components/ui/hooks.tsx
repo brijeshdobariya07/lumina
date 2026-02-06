@@ -20,7 +20,7 @@
 
 'use client'
 
-import { createContext, useContext, useCallback, useState, useRef, useEffect } from 'react'
+import { createContext, useContext, useCallback, useState, useRef, useEffect, useSyncExternalStore } from 'react'
 import type React from 'react'
 
 // ============================================================================
@@ -414,18 +414,16 @@ export function useModal() {
  * @returns Whether user prefers reduced motion
  */
 export function useReducedMotion(): boolean {
-  // Initialize with the current preference (SSR-safe with false default)
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
-    if (typeof window === 'undefined') return false
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  })
-
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches)
-    query.addEventListener('change', handler)
-    return () => query.removeEventListener('change', handler)
-  }, [])
+  // Hydration-safe media query via useSyncExternalStore
+  const prefersReducedMotion = useSyncExternalStore(
+    (callback) => {
+      const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+      query.addEventListener('change', callback)
+      return () => query.removeEventListener('change', callback)
+    },
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => false
+  )
 
   return prefersReducedMotion
 }

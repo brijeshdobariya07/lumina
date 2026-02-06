@@ -119,7 +119,7 @@ function OverlayComponent({
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [visible, dismissible, onDismiss])
 
-  if (!visible || typeof document === 'undefined') {
+  if (!visible) {
     return null
   }
 
