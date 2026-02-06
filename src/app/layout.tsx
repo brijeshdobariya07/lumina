@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 
 import '@/styles/globals.css'
+import { Providers } from './providers'
 
 export const metadata: Metadata = {
   title: {
@@ -30,7 +31,9 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <div id="app-root" className="relative flex min-h-screen flex-col">
-          {children}
+          <Providers>
+            {children}
+          </Providers>
         </div>
       </body>
     </html>

@@ -153,13 +153,14 @@ Deliverable: Reliable AI pipeline.
 
 Goal: Create user-facing interface.
 
-| Module | Name                |
-|--------|---------------------|
-| 5.1    | Chat Interface      |
-| 5.2    | Configuration Panel |
-| 5.3    | Loading & Overlays  |
-| 5.4    | UX Enhancements     |
-| 5.5    | Sharing System      |
+| Module | Name                       |
+|--------|----------------------------|
+| 5.1    | Chat Interface             |
+| 5.2    | Configuration Panel        |
+| 5.3    | Loading & Overlays         |
+| 5.4    | UX Enhancements            |
+| 5.5    | Sharing System             |
+| 5.6    | ystem Wiring & Integration |
 
 Deliverable: Polished user experience.
 
