@@ -52,7 +52,7 @@ export {
   RETRY_CONFIG,
 
   // Factories
-  createGoogleProvider,
+  createGroqProvider,
   getConfigModel,
 
   // Utilities

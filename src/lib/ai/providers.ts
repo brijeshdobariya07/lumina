@@ -2,14 +2,13 @@
  * AI Provider Abstraction
  *
  * Provider configuration and abstraction layer for LLM integration.
- * Supports multiple providers with Google Gemini as primary (free tier).
+ * Supports multiple providers with Groq as primary (free tier).
  *
  * @module lib/ai/providers
  *
  * @remarks
  * Provider Strategy:
- * - Primary: Google Gemini (free tier)
- * - Secondary: Anthropic (Claude)
+ * - Primary: Groq (free tier, fast inference)
  * - Uses Vercel AI SDK for unified interface
  *
  * Security Notes:
@@ -18,7 +17,7 @@
  * - All providers server-side only
  */
 
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createGroq } from '@ai-sdk/groq'
 
 // ============================================================================
 // Provider Types
@@ -27,7 +26,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 /**
  * Supported AI provider types.
  */
-export type ProviderType = 'google' | 'anthropic'
+export type ProviderType = 'groq' | 'google'
 
 /**
  * Provider configuration options.
@@ -50,11 +49,11 @@ export interface ProviderConfig {
 /**
  * Default provider configuration.
  *
- * Uses Gemini 2.0 Flash for free-tier access with fast performance.
+ * Uses Groq with Llama 3.3 70B for free-tier access with fast performance.
  */
 export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
-  type: 'google',
-  model: 'gemini-2.0-flash',
+  type: 'groq',
+  model: 'llama-3.3-70b-versatile',
   maxTokens: 1024,
   temperature: 0.3, // Low temperature for deterministic config generation
 } as const
@@ -64,11 +63,11 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
  */
 export const MODELS = {
   /** Fast, cost-effective model for simple requests */
-  FAST: 'gemini-2.0-flash-lite',
+  FAST: 'llama-3.1-8b-instant',
   /** Balanced model for most use cases */
-  BALANCED: 'gemini-2.0-flash',
+  BALANCED: 'llama-3.3-70b-versatile',
   /** High-quality model for complex requests */
-  QUALITY: 'gemini-2.0-flash',
+  QUALITY: 'llama-3.3-70b-versatile',
 } as const
 
 // ============================================================================
@@ -76,25 +75,25 @@ export const MODELS = {
 // ============================================================================
 
 /**
- * Creates a Google Gemini provider instance.
+ * Creates a Groq provider instance.
  *
  * Uses environment variable for API key.
  * Throws if API key is not configured.
  *
- * @returns Google AI provider instance
- * @throws Error if GOOGLE_GENERATIVE_AI_API_KEY is not set
+ * @returns Groq AI provider instance
+ * @throws Error if GROQ_API_KEY is not set
  */
-export function createGoogleProvider() {
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY
+export function createGroqProvider() {
+  const apiKey = process.env.GROQ_API_KEY
 
   if (!apiKey) {
     throw new Error(
-      'GOOGLE_GENERATIVE_AI_API_KEY environment variable is not set. ' +
-      'Get a free key from https://aistudio.google.com/apikey and add it to your .env.local file.'
+      'GROQ_API_KEY environment variable is not set. ' +
+      'Get a free key from https://console.groq.com/keys and add it to your .env.local file.'
     )
   }
 
-  return createGoogleGenerativeAI({
+  return createGroq({
     apiKey,
   })
 }
@@ -107,9 +106,9 @@ export function createGoogleProvider() {
  */
 export function getConfigModel(config: Partial<ProviderConfig> = {}) {
   const { model } = { ...DEFAULT_PROVIDER_CONFIG, ...config }
-  const google = createGoogleProvider()
+  const groq = createGroqProvider()
 
-  return google(model)
+  return groq(model)
 }
 
 // ============================================================================
@@ -185,7 +184,7 @@ export function classifyError(error: unknown): AIErrorType {
 
   const message = error.message.toLowerCase()
 
-  if (message.includes('rate limit') || message.includes('429')) {
+  if (message.includes('rate limit') || message.includes('429') || message.includes('quota')) {
     return 'RATE_LIMIT'
   }
 
@@ -204,8 +203,7 @@ export function classifyError(error: unknown): AIErrorType {
   if (
     message.includes('api') ||
     message.includes('provider') ||
-    message.includes('google') ||
-    message.includes('gemini')
+    message.includes('groq')
   ) {
     return 'PROVIDER_ERROR'
   }
