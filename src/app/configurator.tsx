@@ -36,25 +36,26 @@
  * <Configurator />
  */
 
-'use client'
+"use client";
 
-import type React from 'react'
-import { Suspense, useCallback } from 'react'
-import { ConfiguratorCanvas } from '@/components/canvas'
-import { ChatPanel } from '@/components/features/ai-chat'
-import { ConfigPanel } from '@/components/features/configurator'
-import { useToast } from '@/components/ui'
-import { useConfigStore } from '@/lib/store/config-store'
-import { useAIBridge } from '@/lib/integration/use-ai-bridge'
-import { useConfigSync } from '@/lib/integration/use-config-sync'
-import { useHistorySync } from '@/lib/integration/use-history-sync'
-import type { PartialProductConfig } from '@/types/config'
+import {ConfiguratorCanvas} from "@/components/canvas";
+import {ChatPanel} from "@/components/features/ai-chat";
+import {ConfigPanel} from "@/components/features/configurator";
+import {useToast} from "@/components/ui";
+import {useAIBridge} from "@/lib/integration/use-ai-bridge";
+import {useConfigSync} from "@/lib/integration/use-config-sync";
+import {useHistorySync} from "@/lib/integration/use-history-sync";
+import {useConfigStore} from "@/lib/store/config-store";
+import type {PartialProductConfig} from "@/types/config";
+import type React from "react";
+import {Suspense, useCallback} from "react";
 
 // ============================================================================
 // Loading Placeholders
 // ============================================================================
 
-function CanvasLoadingPlaceholder(): React.JSX.Element {
+function CanvasLoadingPlaceholder(): React.JSX.Element
+{
   return (
     <div className="flex h-full items-center justify-center bg-neutral-100">
       <div className="flex flex-col items-center gap-3">
@@ -62,10 +63,11 @@ function CanvasLoadingPlaceholder(): React.JSX.Element {
         <span className="text-sm text-neutral-500">Loading 3D viewer...</span>
       </div>
     </div>
-  )
+  );
 }
 
-function ChatPanelPlaceholder(): React.JSX.Element {
+function ChatPanelPlaceholder(): React.JSX.Element
+{
   return (
     <div className="flex h-full items-center justify-center border-l border-neutral-200 bg-white">
       <div className="flex flex-col items-center gap-2">
@@ -73,10 +75,11 @@ function ChatPanelPlaceholder(): React.JSX.Element {
         <p className="text-sm text-neutral-500">Loading chat...</p>
       </div>
     </div>
-  )
+  );
 }
 
-function ConfigPanelPlaceholder(): React.JSX.Element {
+function ConfigPanelPlaceholder(): React.JSX.Element
+{
   return (
     <div className="flex h-full items-center justify-center border-l border-neutral-200 bg-white">
       <div className="flex flex-col items-center gap-2">
@@ -84,7 +87,7 @@ function ConfigPanelPlaceholder(): React.JSX.Element {
         <p className="text-sm text-neutral-500">Loading controls...</p>
       </div>
     </div>
-  )
+  );
 }
 
 // ============================================================================
@@ -103,60 +106,78 @@ function ConfigPanelPlaceholder(): React.JSX.Element {
  *
  * @returns Complete configurator UI
  */
-export function Configurator(): React.JSX.Element {
-  const { showToast } = useToast()
+export function Configurator(): React.JSX.Element
+{
+  const {showToast} = useToast();
 
   // Store actions for mesh interaction
-  const selectPart = useConfigStore((s) => s.selectPart)
-  const hoverPart = useConfigStore((s) => s.hoverPart)
+  const selectPart = useConfigStore((s) => s.selectPart);
+  const hoverPart = useConfigStore((s) => s.hoverPart);
 
   // ========================================================================
   // AI Bridge Integration
   // ========================================================================
 
-  const { notifyManualEdit } = useAIBridge({
+  const {notifyManualEdit} = useAIBridge({
     onConfigApplied: useCallback(
-      (config: PartialProductConfig) => {
-        const parts: string[] = []
-        if (config.color) parts.push('color')
-        if (config.material) parts.push('material')
-        if (config.roughness !== undefined) parts.push('roughness')
-        if (config.metalness !== undefined) parts.push('metalness')
-        if (config.variant) parts.push('variant')
+      (config: PartialProductConfig) =>
+      {
+        const parts: string[] = [];
+        if(config.color)
+        {
+          parts.push("color");
+        }
+        if(config.material)
+        {
+          parts.push("material");
+        }
+        if(config.roughness !== undefined)
+        {
+          parts.push("roughness");
+        }
+        if(config.metalness !== undefined)
+        {
+          parts.push("metalness");
+        }
+        if(config.variant)
+        {
+          parts.push("variant");
+        }
 
-        const summary = parts.length > 0
-          ? `Updated: ${parts.join(', ')}`
-          : 'Configuration updated'
+        const summary = parts.length > 0 ? `Updated: ${parts.join(", ")}` : "Configuration updated";
 
-        showToast({ message: summary, type: 'success', duration: 3000 })
+        showToast({
+          message: summary,
+          type: "success",
+          duration: 3000
+        });
       },
       [showToast]
     ),
     onError: useCallback(
-      (error: Error) => {
+      (error: Error) =>
+      {
         showToast({
-          message: error.message || 'AI generation failed',
-          type: 'error',
-          duration: 5000,
-        })
+          message: error.message || "AI generation failed",
+          type: "error",
+          duration: 5000
+        });
       },
       [showToast]
-    ),
-  })
+    )
+  });
 
   // ========================================================================
   // Config Sync Integration (activates URL ↔ Store sync)
   // ========================================================================
 
   useConfigSync({
-    onConfigChange: useCallback(
-      () => {
-        // Config changed from any source — AI context auto-updates
-        // via the store subscription. No additional action needed here.
-      },
-      []
-    ),
-  })
+    onConfigChange: useCallback(() =>
+    {
+      // Config changed from any source — AI context auto-updates
+      // via the store subscription. No additional action needed here.
+    }, [])
+  });
 
   // ========================================================================
   // History Sync Integration
@@ -164,47 +185,49 @@ export function Configurator(): React.JSX.Element {
 
   useHistorySync({
     onHistoryChange: useCallback(
-      (type, _config) => {
-        if (type === 'undo' || type === 'redo') {
+      (type, _config) =>
+      {
+        if(type === "undo" || type === "redo")
+        {
           // Notify AI bridge that config changed externally
-          notifyManualEdit()
+          notifyManualEdit();
         }
       },
       [notifyManualEdit]
-    ),
-  })
+    )
+  });
 
   // ========================================================================
   // Mesh Interaction Handlers (3D → Store)
   // ========================================================================
 
   const handleMeshClick = useCallback(
-    (meshName: string) => {
-      selectPart(meshName)
+    (meshName: string) =>
+    {
+      selectPart(meshName);
       // Manual interaction cancels active AI if running
-      notifyManualEdit()
+      notifyManualEdit();
     },
     [selectPart, notifyManualEdit]
-  )
+  );
 
   const handleMeshHover = useCallback(
-    (meshName: string | null) => {
-      hoverPart(meshName)
+    (meshName: string | null) =>
+    {
+      hoverPart(meshName);
     },
     [hoverPart]
-  )
+  );
 
   // ========================================================================
   // Chat Config Applied Handler
   // ========================================================================
 
-  const handleChatConfigApplied = useCallback(
-    (_config: PartialProductConfig) => {
-      // Config is already applied to store by useChat → useAIStream.
-      // Toast feedback is handled by the AI bridge onConfigApplied callback.
-    },
-    []
-  )
+  const handleChatConfigApplied = useCallback((_config: PartialProductConfig) =>
+  {
+    // Config is already applied to store by useChat → useAIStream.
+    // Toast feedback is handled by the AI bridge onConfigApplied callback.
+  }, []);
 
   // ========================================================================
   // Render
@@ -213,15 +236,18 @@ export function Configurator(): React.JSX.Element {
   return (
     <main className="flex flex-1 flex-col">
       {/* Header */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 bg-white px-4">
-        <h1 className="text-lg font-semibold">Lumina</h1>
-        <p className="text-xs text-neutral-400">AI-Powered 3D Configurator</p>
-      </header>
+      {/*<header className="flex h-14 shrink-0 items-center justify-between border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4">*/}
+      {/*  <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Lumina</h1>*/}
+      {/*  <p className="text-xs text-gray-500 dark:text-gray-400">AI-Powered 3D Configurator</p>*/}
+      {/*</header>*/}
 
       {/* Main Content Area */}
       <div className="flex flex-1 overflow-hidden">
         {/* 3D Canvas Area */}
-        <section className="flex-1" aria-label="3D Product Viewer">
+        <section
+          className="flex-1"
+          aria-label="3D Product Viewer"
+        >
           <Suspense fallback={<CanvasLoadingPlaceholder />}>
             <ConfiguratorCanvas
               ariaLabel="Product configurator 3D view"
@@ -232,13 +258,14 @@ export function Configurator(): React.JSX.Element {
         </section>
 
         {/* Side Panels */}
-        <aside className="hidden w-80 flex-col border-l border-neutral-200 lg:flex" aria-label="Controls">
+        <aside
+          className="hidden w-80 flex-col border-l border-neutral-200 lg:flex"
+          aria-label="Controls"
+        >
           {/* Chat Panel — flex-1 for remaining space */}
           <div className="flex-1 overflow-hidden">
             <Suspense fallback={<ChatPanelPlaceholder />}>
-              <ChatPanel
-                onConfigApplied={handleChatConfigApplied}
-              />
+              <ChatPanel onConfigApplied={handleChatConfigApplied} />
             </Suspense>
           </div>
 
@@ -251,5 +278,5 @@ export function Configurator(): React.JSX.Element {
         </aside>
       </div>
     </main>
-  )
+  );
 }
